@@ -49,7 +49,38 @@ trace ID is retained; nested operations get a new span ID. `bind_context` uses
 `contextvars`, so context is scoped and restored, including in asyncio code.
 Context is not automatically propagated into separately created OS threads.
 
-For existing Python logging handlers:
+### Interleaved asyncio jobs
+
+[Run the asyncio example](../examples/asyncio_context.py) from the repository
+root with Python 3.10+. It writes eight synthetic JSON lines to stdout; it
+does not start a collector or write any files of its own.
+
+```bash
+PYTHONPATH=src python3 examples/asyncio_context.py
+```
+
+Both jobs inherit the batch context. The example uses `asyncio.Event` handoffs,
+not timed sleeps: `inventory.finished` still carries `inventory-demo` while
+the shipment operation is suspended. Only `shipment.check.started` and
+`shipment.check.failed` carry its span. The handled exception restores
+`batch-demo` for `shipment.handled`, and the final `worker.ready` has no run or
+trace ID. Timestamps, span IDs and durations vary.
+
+To collect the output, redirect stdout to a new file and put the printed
+absolute path in your existing collector configuration's `application_logs`
+list. The collector must be able to read the file and its parent directory.
+
+```bash
+logfile=$(mktemp "${TMPDIR:-/tmp}/hostdelta-jobs.XXXXXX")
+PYTHONPATH=src python3 examples/asyncio_context.py > "$logfile"
+realpath "$logfile"
+```
+
+See the [JSONL walkthrough](jsonl-walkthrough.md) to collect and query the
+records with a local configuration and state directory.
+
+### Existing Python logging handlers
+
 
 ```python
 handler = logging.StreamHandler()
