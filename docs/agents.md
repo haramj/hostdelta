@@ -24,6 +24,24 @@ For raw interval queries use `--since 2h` or a timezone-aware ISO timestamp.
 session cursors do not change agent cursors. A new consumer defaults to 24 hours.
 The source state baseline may be older than the event window; inspect `state_diff.from`.
 
+### A bounded one-cycle example
+
+With the CLI on your path, `python3 examples/agent_consumer.py --brief-timeout 30 --ack-timeout 10`
+runs one cycle for `health-agent`. These are seconds per subprocess (defaults shown;
+each must be greater than zero and at most 3600). There is no shell or automatic retry.
+The example writes the findings and coverage as JSON to stdout and diagnostics to stderr;
+it does not copy arbitrary CLI errors or report contents into diagnostics.
+
+A warning (brief exit 2) is still a report to process and acknowledge. A valid gap
+report (exit 3) can be inspected, but is not acknowledged. An invalid brief, a
+brief timeout, or a failed processor also leaves the cursor unacknowledged.
+Printing is only a demonstration: persist the result successfully before allowing
+the acknowledgement in a real consumer. An acknowledgement **timeout has an unknown
+outcome**: the write might have committed before the process stopped. Inspect the
+consumer's durable cursor before deciding what to do; do not blindly retry, rewind,
+or overwrite it. Processing can repeat, so use stable evidence identifiers for
+deduplication rather than assuming exactly-once delivery.
+
 ## Brief fields
 
 | Field | Meaning |
